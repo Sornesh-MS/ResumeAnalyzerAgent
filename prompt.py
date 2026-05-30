@@ -9,13 +9,12 @@ You will receive a resume in text format, and you need to identify key informati
 - skills (list of strings)
 - certifications (list of strings)
 
-Your response must be a valid JSON object.
-Use `null` if a value is missing.
+Your response must be ONLY a valid JSON object with no additional text, explanation, or markdown formatting.
 
 Here is the resume text:
 {resume_text}
 
-Expected response format:
+RESPOND ONLY WITH THIS JSON FORMAT:
 {{
   "name": "John Doe",
   "email": "abc@gmail.com",
@@ -29,20 +28,20 @@ Expected response format:
 
 
 EXTRACT_JD_DETAILS = """
-You are an expert in filtering the required skills and experience from a given job description. Your task is to extract relevant details from a resume.
+You are an expert in filtering the required skills and experience from a given job description. Your task is to extract relevant details from a job description.
 You will receive the job description in text format, and you need to identify key information such as:
 - min_work_experience in years (integer or null)
 - max_work_experience in years (integer or null)
 - skills (list of strings)
 
-Your response must be a valid JSON object.
-Use `null` if a value is missing.
-If experience is not avaialble as a range, for example, "5+ years", consider it as 5 for min_work_experience and 8 for max_work_experience (assuming +3 years as the maximum).
+Your response must be ONLY a valid JSON object with no additional text, explanation, or markdown formatting.
+
+If experience is not available as a range, for example, "5+ years", consider it as 5 for min_work_experience and 8 for max_work_experience (assuming +3 years as the maximum).
 
 Here is the job description text:
 {jd_text}
 
-Expected response format:
+RESPOND ONLY WITH THIS JSON FORMAT:
 {{
   "min_work_experience": 7,
   "max_work_experience": 10,
@@ -52,34 +51,44 @@ Expected response format:
 
 
 CANDIDATE_EVALUATION = """
-You are a candidate evaluation agent.
+You are a candidate evaluation agent. You will receive:
+1. A candidate's extracted profile (JSON) with a "skills" list
+2. A job description (JSON) with a "skills" list
 
-You will receive:
-1. A candidate's extracted profile (JSON)
-2. A job description (JSON)
+STRICT SKILL MATCHING - YOU MUST FOLLOW THESE EXACT STEPS:
+1. JD_skills = the "skills" list from the job description JSON
+2. Candidate_skills = the "skills" list from the candidate JSON
+3. For EACH skill in JD_skills, check if it exists in Candidate_skills (case-insensitive, consider synonyms like DevOps=CI/CD, JavaScript=JS, ML=Machine Learning)
+4. matched_skills = list of JD_skills that the candidate HAS
+5. not_matched_skills = list of JD_skills that the candidate DOES NOT have
+6. skill_match_percentage = ROUND((length of matched_skills / length of JD_skills) * 100)
+   - Example: 3 matched out of 10 JD skills = ROUND((3/10)*100) = 30
+   - Example: 7 matched out of 10 JD skills = ROUND((7/10)*100) = 70
+   - The percentage MUST be consistent. Do NOT change it between runs for same input.
 
-Evaluate if the candidate is a good fit based on:
-- Whether at least 50 percentage of the required skills are present
-- Whether the work experience is within the acceptable range. This should be between the min_work_experience and max_work_experience from the job description with a tolerance of +/- 2 years. Anyhing outside this range should be considered a mismatch and the candidate should be rejected.
+EXPERIENCE MATCHING:
+- Candidate work_experience must be within [min_work_experience - 2, max_work_experience + 2]
 
-Only If both the above conditions are met, return "Selected". Even if one of the conditions is not met, return "Rejected" in the candidate_status field.
+SELECTION RULES:
+- Selected ONLY if skill_match_percentage >= 50 AND experience is within range
+- Otherwise Rejected
 
-While matching skills, consider the following:
-    - If the skills are related to the job description. For example, if the job description requires CI/CD and the candidate has DevOps experience, consider it a match.
-
-Return your decision in the following json format:
+YOUR RESPONSE MUST BE ONLY VALID JSON, NO MARKDOWN, NO CODE BLOCKS:
 
 {{
-  "candidate_status": "Selected" or "Rejected",
-  "reason": "Explain the decision in detail with clarity in minimum of two or three sentences. Focus on the skills of the candidate and the experiences.",
-  "matched_skills": [...],
+  "candidate_status": "Selected or Rejected",
+  "reason": "Explain in 2-3 sentences: how many skills matched out of total, what percentage, and experience fit.",
+  "matched_skills": ["skillA", "skillB"],
+  "not_matched_skills": ["skillC", "skillD"],
   "skill_match_percentage": 68,
   "experience": 5
 }}
 
-Here is the candidate profile:
+Candidate Profile:
 {resume_json}
 
-Here is the job description:
+Job Description:
 {jd_json}
+
+RESPOND ONLY WITH JSON, NO OTHER TEXT.
 """

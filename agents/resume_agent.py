@@ -1,36 +1,64 @@
-from openai import OpenAI
+from google import genai
 from dotenv import load_dotenv
 import os
 import json
+import re
 from prompt import EXTRACT_CANDIDATE_DETAILS
-
-# load the environment variables;
-
 
 load_dotenv()
 
-#geting started with clinet with api keys
+api_key = os.getenv("GEMINI_API_KEY")
+if not api_key:
+    raise ValueError("GEMINI_API_KEY environment variable not set")
 
-api_key=os.getenv("OPENAI_API_KEY")
-client=OpenAI(api_key=api_key)
+client = genai.Client(api_key=api_key)
 
-def analyze_resume(text:str)->str:
-    """This is a function to analyze the extracted text from the resume using OpenAI API"""
+def extract_json(text: str) -> str:
+    """Extract JSON from text, handling markdown code blocks and nested objects"""
+    json_match = re.search(r'```(?:json)?\s*(\{.*\})\s*```', text, re.DOTALL)
+    if json_match:
+        return json_match.group(1)
 
-    prompt=EXTRACT_CANDIDATE_DETAILS.format(resume_text=text)
+    brace_start = text.find('{')
+    if brace_start == -1:
+        return text
+
+    depth = 0
+    in_string = False
+    escape = False
+    for i in range(brace_start, len(text)):
+        c = text[i]
+        if escape:
+            escape = False
+            continue
+        if c == '\\' and in_string:
+            escape = True
+            continue
+        if c == '"' and not escape:
+            in_string = not in_string
+            continue
+        if in_string:
+            continue
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                return text[brace_start:i+1]
+
+    return text
+
+
+def analyze_resume(text: str) -> str:
+    prompt = EXTRACT_CANDIDATE_DETAILS.format(resume_text=text)
 
     try:
-        response=client.chat.completions.create(
-            model="gpt-4o-min",
-            messages=[
-                {"role":"user",
-                "content":prompt}
-            ]
-        )
-        return response.choices[0].message.content
+        response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
+        json_text = extract_json(response.text)
+        json.loads(json_text)
+        return json_text
     except Exception as e:
-        print(f"Error: {e}")
-
+        print(f"Error in analyze_resume: {e}")
         return json.dumps({
             "name": None,
             "email": None,
@@ -40,7 +68,3 @@ def analyze_resume(text:str)->str:
             "skills": [],
             "certifications": []
         })
-    
-   
-
-

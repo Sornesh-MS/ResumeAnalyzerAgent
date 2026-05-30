@@ -1,9 +1,32 @@
-python -m venv venv.
+# SETUP - Run these commands once
+
+# Create virtual environment
+python -m venv venv
+
+# Activate virtual environment (Windows)
 venv\Scripts\activate
+# On macOS/Linux: source venv/bin/activate
+
+# Install dependencies (now using Gemini instead of OpenAI)
 pip install -r requirements.txt
+
+# Create .env file and add your Gemini API Key
+# 1. Get key from: https://makersuite.google.com/app/apikey
+# 2. Create .env file with: GEMINI_API_KEY=your_key_here
+# OR copy from template:
+copy .env.example .env
+
+
+# RUNNING THE APP
+
+# Terminal 1: Start FastAPI Backend
 uvicorn main:app --reload
+# API docs available at: http://localhost:8000/docs
+
+# Terminal 2: Start Streamlit UI (in project root)
+streamlit run ui/app.py
+# UI available at: http://localhost:8501
+
+# Deactivate virtual environment when done
 deactivate
 
-
-cd ui 
-streamlit run app.py
