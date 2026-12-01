@@ -1,14 +1,15 @@
 import PyPDF2
 
-def parse_pdf(file)->str:
-    """This is a function to parse the pdf file and return the text"""
-    print(f"Parsing PDF file: {file.name}")
 
+def parse_pdf(file) -> str:
     try:
         reader = PyPDF2.PdfReader(file)
-        text = ""
-        for page in reader.pages:
-            text += page.extract_text()
-        return text.strip()
-    except Exception as e:
-        return f"Error: {e}"
+        if reader.is_encrypted:
+            raise ValueError("The PDF is password-protected.")
+        text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
+    except Exception as exc:
+        raise ValueError(f"Unable to read the PDF: {exc}") from exc
+
+    if not text:
+        raise ValueError("No readable text was found in the PDF.")
+    return text

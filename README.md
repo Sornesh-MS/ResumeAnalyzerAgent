@@ -1,54 +1,59 @@
-# 🧠 AI Resume Analyzer Agent
+# Resume Analyzer Agent
 
-An AI-powered Resume Screening System built using FastAPI, Streamlit, and OpenAI.
+Resume Analyzer compares a resume PDF with a job-description PDF. It extracts candidate and role details with Gemini, then reports matched skills, experience, and a screening recommendation.
 
-This project automates resume evaluation by extracting structured data from resumes and job descriptions, and intelligently determining candidate suitability using Large Language Models.
+## Features
 
----
+- Upload a resume and job description as text-based PDFs.
+- Extract candidate details and job requirements with Gemini.
+- Show matched skills, unmatched skills, experience, and the model's recommendation.
+- Run the Streamlit interface or use the FastAPI endpoint.
 
-## 🚀 Overview
+Scanned/image-only PDFs are not OCR-processed. The analysis is an aid for review, not an automated hiring decision.
 
-The system performs:
+## Run locally
 
-- 📄 PDF Resume Parsing
-- 🤖 AI-based Candidate Information Extraction
-- 📋 AI-based Job Description Analysis
-- 🧠 Intelligent Candidate Evaluation
-- 📊 Structured JSON Output for Decision Making
+Use Python 3.10 or newer:
 
-The evaluation is based on:
-- Skill matching percentage (minimum 50%)
-- Experience range validation (with ±2 year tolerance)
-- Context-aware skill mapping (e.g., DevOps → CI/CD)
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:GEMINI_API_KEY = "your_gemini_api_key"
+streamlit run ui/app.py
+```
 
----
+The UI is available at `http://localhost:8501`. To run the optional API instead:
 
-## 🏗 Architecture
+```powershell
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
 
-### Agent Pipeline
+`POST /screening/` accepts multipart form fields named `resume` and `jd`, both PDF files.
 
-1. **Resume Extraction Agent**
-   - Extracts structured candidate data from raw resume text.
+## Deploy on Streamlit Community Cloud
 
-2. **Job Description Extraction Agent**
-   - Extracts required skills and experience range from JD.
+1. Push this project to a GitHub repository.
+2. In [Streamlit Community Cloud](https://share.streamlit.io), create an app and select the repository and branch.
+3. Set the app's main file path to `ui/app.py`.
+4. In **Advanced settings → Secrets**, add:
 
-3. **Evaluation Agent**
-   - Compares both JSON outputs.
-   - Calculates skill match percentage.
-   - Validates experience range.
-   - Returns structured decision output.
+   ```toml
+   GEMINI_API_KEY = "your_gemini_api_key"
+   ```
 
----
+5. Deploy and open the app URL.
 
-## 📦 Tech Stack
+Keep local `.env` files and personal PDF documents out of the repository. Anyone who can access the deployed app may be able to submit requests using your Gemini project's quota or billing.
 
-- **Python**
-- **FastAPI** (Backend API)
-- **Streamlit** (Frontend UI)
-- **OpenAI API** (LLM processing)
-- **PyPDF2** (PDF text extraction)
-- **Uvicorn** (ASGI server)
+## Project layout
 
----
+- `ui/app.py` — Streamlit interface
+- `screening.py` — shared resume/JD analysis pipeline
+- `main.py` — FastAPI endpoint
+- `agents/` — Gemini extraction and evaluation
+- `parsepdf.py` — PDF text extraction
 
+## Privacy
+
+The app sends extracted resume and job-description text to the configured Gemini API. Do not upload documents unless you have permission to process them.

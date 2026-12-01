@@ -7,11 +7,12 @@ from prompt import CANDIDATE_EVALUATION
 
 load_dotenv()
 
-api_key = os.getenv("GEMINI_API_KEY")
-if not api_key:
-    raise ValueError("GEMINI_API_KEY environment variable not set")
 
-client = genai.Client(api_key=api_key)
+def get_client():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Set GEMINI_API_KEY in the environment to evaluate candidates.")
+    return genai.Client(api_key=api_key)
 
 def extract_json(text: str) -> str:
     """Extract JSON from text, handling markdown code blocks and nested objects"""
@@ -53,16 +54,12 @@ def evaluation(resume_json: str, jd_json: str) -> str:
     prompt = CANDIDATE_EVALUATION.format(resume_json=resume_json, jd_json=jd_json)
 
     try:
-        response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
-        json_text = extract_json(response.text)
+        client = get_client()
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite", contents=prompt
+        )
+        json_text = extract_json(response.text or "")
         json.loads(json_text)
         return json_text
-    except Exception as e:
-        print(f"Error in evaluation: {e}")
-        return json.dumps({
-            "candidate_status": "Rejected",
-            "reason": f"Evaluation failed: {str(e)}",
-            "matched_skills": [],
-            "skill_match_percentage": 0,
-            "experience": 0
-        })
+    except Exception as exc:
+        raise RuntimeError(f"Candidate evaluation failed: {exc}") from exc

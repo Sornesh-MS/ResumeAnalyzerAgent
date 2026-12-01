@@ -7,11 +7,12 @@ from prompt import EXTRACT_JD_DETAILS
 
 load_dotenv()
 
-api_key = os.getenv("GEMINI_API_KEY")
-if not api_key:
-    raise ValueError("GEMINI_API_KEY environment variable not set")
 
-client = genai.Client(api_key=api_key)
+def get_client():
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("Set GEMINI_API_KEY in the environment to analyze job descriptions.")
+    return genai.Client(api_key=api_key)
 
 def extract_json(text: str) -> str:
     """Extract JSON from text, handling markdown code blocks and nested objects"""
@@ -53,14 +54,12 @@ def jd_extract(text: str) -> str:
     prompt = EXTRACT_JD_DETAILS.format(jd_text=text)
 
     try:
-        response = client.models.generate_content(model='gemini-2.5-flash', contents=prompt)
-        json_text = extract_json(response.text)
+        client = get_client()
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite", contents=prompt
+        )
+        json_text = extract_json(response.text or "")
         json.loads(json_text)
         return json_text
-    except Exception as e:
-        print(f"Error in jd_extract: {e}")
-        return json.dumps({
-            "min_work_experience": None,
-            "max_work_experience": None,
-            "skills": []
-        })
+    except Exception as exc:
+        raise RuntimeError(f"Job description extraction failed: {exc}") from exc

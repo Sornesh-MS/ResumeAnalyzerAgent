@@ -1,9 +1,17 @@
+import sys
+from pathlib import Path
+
 import streamlit as st
-import requests
+
+project_root = str(Path(__file__).resolve().parents[1])
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
+
+from screening import screen_documents
 
 st.set_page_config(
     page_title="EvalAI",
-    page_icon="📋",
+    page_icon="🤖",
     layout="centered"
 )
 
@@ -45,7 +53,7 @@ st.markdown("""
     </style>
     """, unsafe_allow_html=True)
 
-st.markdown('<div class="main-header">EvalAI</div>', unsafe_allow_html=True)
+st.markdown('<div class="main-header">🔍EvalAI</div>', unsafe_allow_html=True)
 st.markdown('<div class="sub-header">Resume & Job Match Analyzer</div>', unsafe_allow_html=True)
 st.markdown("---")
 
@@ -77,88 +85,56 @@ if submit_btn:
     else:
         with st.spinner("Analyzing... This may take up to a minute."):
             try:
-                response = requests.post(
-                    "http://localhost:8000/screening/",
-                    files={
-                        "resume": resume_file,
-                        "jd": jd_file
-                    },
-                    timeout=120
+                response_data = screen_documents(resume_file, jd_file)
+                st.markdown("---")
+
+                status = response_data.get("candidate_status", "Unknown")
+                reason = response_data.get("reason", "No details available")
+                skill_match = int(response_data.get("skill_match_percentage", 0))
+                skill_match = max(0, min(100, skill_match))
+                experience = response_data.get("experience")
+                matched_skills = response_data.get("matched_skills", [])
+                not_matched_skills = response_data.get("not_matched_skills", [])
+
+                if status == "Selected":
+                    st.success("SELECTED")
+                elif status == "Rejected":
+                    st.error("REJECTED")
+                else:
+                    st.warning("The analysis returned an unknown candidate status.")
+
+                metric_col1, metric_col2, metric_col3 = st.columns(3)
+                metric_col1.metric("Skill Match", f"{skill_match}%", delta="Required: 50%")
+                metric_col2.metric(
+                    "Experience",
+                    f"{experience} years" if experience is not None else "N/A",
+                )
+                metric_col3.metric(
+                    "Eligibility", "✓" if status == "Selected" else "✗"
                 )
 
-                if response.status_code == 200:
-                    response_data = response.json()
+                st.markdown("---")
+                st.subheader("Decision Reason")
+                st.write(reason)
 
-                    st.markdown("---")
+                skill_col1, skill_col2 = st.columns(2)
+                with skill_col1:
+                    st.subheader("Matched Skills")
+                    with st.container(border=True):
+                        if matched_skills:
+                            st.write(", ".join(matched_skills))
+                        else:
+                            st.caption("No skills matched")
 
-                    status = response_data.get("candidate_status", "Unknown")
-                    reason = response_data.get("reason", "No details available")
-                    skill_match = response_data.get("skill_match_percentage", 0)
-                    skill_match = max(1, min(99, int(skill_match)))
-                    experience = response_data.get("experience", 0)
-                    matched_skills = response_data.get("matched_skills", [])
-                    not_matched_skills = response_data.get("not_matched_skills", [])
-
-                    if status == "Selected":
-                        st.success("SELECTED")
-                    else:
-                        st.error("REJECTED")
-
-                    metric_col1, metric_col2, metric_col3 = st.columns(3)
-
-                    with metric_col1:
-                        st.metric("Skill Match", f"{skill_match}%", delta="Required: 50%")
-
-                    with metric_col2:
-                        exp_display = f"{experience} years" if experience else "N/A"
-                        st.metric("Experience", exp_display)
-
-                    with metric_col3:
-                        passed = "\u2713" if skill_match >= 50 else "\u2717"
-                        st.metric("Eligibility", passed)
-
-                    st.markdown("---")
-
-                    st.subheader("Decision Reason")
-                    st.write(reason)
-
-                    if matched_skills or not_matched_skills:
-                        skill_col1, skill_col2 = st.columns(2)
-
-                        with skill_col1:
-                            st.subheader("Matched Skills")
-                            with st.container(border=True):
-                                if matched_skills:
-                                    for i in range(0, len(matched_skills), 3):
-                                        row = matched_skills[i:i+3]
-                                        cols = st.columns(len(row))
-                                        for col, skill in zip(cols, row):
-                                            col.caption(f"`{skill}`")
-                                else:
-                                    st.caption("No skills matched")
-
-                        with skill_col2:
-                            st.subheader("Not Matched")
-                            with st.container(border=True):
-                                if not_matched_skills:
-                                    for i in range(0, len(not_matched_skills), 3):
-                                        row = not_matched_skills[i:i+3]
-                                        cols = st.columns(len(row))
-                                        for col, skill in zip(cols, row):
-                                            col.caption(f"`{skill}`")
-                                else:
-                                    st.caption("All skills matched")
-
-                else:
-                    error_data = response.json() if response.headers.get("content-type") == "application/json" else {"error": response.text}
-                    st.error(f"Backend error: {error_data.get('error', error_data.get('details', 'Unknown error'))}")
-
-            except requests.exceptions.ConnectionError:
-                st.error("Cannot connect to backend. Make sure FastAPI is running on http://localhost:8000")
-            except requests.exceptions.Timeout:
-                st.error("Request timeout (120s). The analysis is taking too long. Please try again.")
-            except Exception as e:
-                st.error(f"Error: {str(e)}")
+                with skill_col2:
+                    st.subheader("Not Matched")
+                    with st.container(border=True):
+                        if not_matched_skills:
+                            st.write(", ".join(not_matched_skills))
+                        else:
+                            st.caption("All skills matched")
+            except Exception as exc:
+                st.error(str(exc))
 
 st.markdown("---")
 st.caption("EvalAI \u2022 Powered by Gemini AI")
